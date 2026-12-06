@@ -67,6 +67,10 @@ export interface University {
   programs?: Program[];
   match?: MatchResult | null;
   saved?: boolean;
+  registers?: string[];
+  website?: string | null;
+  source?: string;
+  worksCount?: number | null;
   _count?: { professors: number; programs?: number };
 }
 
@@ -93,7 +97,14 @@ export interface ProfessorRow {
   universityName?: string;
   universityLocation?: string;
   universityCsRank?: string | null;
+  universityCountry?: string;
   matchedAreas?: string[];
+  worksCount?: number | null;
+  recentWorksCount?: number | null;
+  lastActiveYear?: number | null;
+  orcid?: string | null;
+  openalexId?: string | null;
+  source?: string;
 }
 
 export interface ProfessorDetail extends ProfessorRow {
@@ -101,7 +112,9 @@ export interface ProfessorDetail extends ProfessorRow {
   labWebsite?: string | null;
   googleScholarLink?: string | null;
   profileLink?: string | null;
-  university: { id: string; name: string; location: string; country: string; csRank?: string | null; wesRequired: boolean };
+  university: { id: string; name: string; location: string; country: string; csRank?: string | null; wesRequired: boolean; website?: string | null };
+  i10Index?: number | null;
+  lastSyncedAt?: string | null;
   outreachStats: { threads: number; insufficientData?: true; replyRate?: number; positiveRate?: number; medianResponseHours?: number | null };
   myOutreach: { id: string; replyStatus: ReplyStatus; emailSentTime: string | null; replyReceivedTime: string | null } | null;
   saved: boolean;
@@ -161,4 +174,101 @@ export interface Transaction {
   createdAt: string;
   user?: { id: string; email: string; studentProfile?: { fullName: string } | null };
   auditLogs?: { reconciliationNotes: string; referenceId?: string | null; admin: { email: string }; timestamp: string }[];
+}
+
+export interface ProgramRow {
+  id: string;
+  programName: string;
+  degreeLevel: string;
+  field?: string | null;
+  studyMode?: string | null;
+  durationMonths?: number | null;
+  tuitionPerYear?: number | null;
+  tuitionCurrency?: string | null;
+  tuitionPerYearBdt?: number | null;
+  deadlineDate?: string | null;
+  applicationFee?: string | null;
+  fundingLevel?: FundingLevel | null;
+  greRequired?: boolean | null;
+  ieltsMinOverall?: number | null;
+  catalogLink?: string | null;
+  source: string;
+  lastSyncedAt?: string | null;
+  universityId: string;
+  universityName: string;
+  universityLocation: string;
+  universityCountry: string;
+  universityRegisters: string[];
+  universityCsRank?: string | null;
+}
+
+export interface Scholarship {
+  id: string;
+  slug: string;
+  name: string;
+  provider: string;
+  countries: string[];
+  degreeLevels: string[];
+  fundingType: 'FULL' | 'PARTIAL' | 'TUITION';
+  coverage: string;
+  eligibility: string;
+  forBangladesh: boolean;
+  cycle?: string | null;
+  opensOn?: string | null;
+  deadline?: string | null;
+  deadlineNote?: string | null;
+  link: string;
+  isActive: boolean;
+  verifiedAt?: string | null;
+  state?: 'OPEN' | 'CLOSED' | 'UPCOMING' | 'ROLLING';
+  myTrack?: { status: string; notes?: string | null; updatedAt: string } | null;
+  _count?: { tracks: number };
+}
+
+export interface VaultDoc {
+  id: string;
+  kind: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface DraftReviewFeedback {
+  score: number;
+  summary: string;
+  wordCount: number;
+  strengths: string[];
+  issues: { severity: 'high' | 'medium' | 'low'; text: string }[];
+}
+
+export interface Draft {
+  id: string;
+  kind: 'SOP' | 'CV' | 'EMAIL';
+  title: string;
+  content: string;
+  programId?: string | null;
+  professorId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  reviews?: { id?: string; engine: string; score: number | null; feedback?: DraftReviewFeedback; createdAt: string }[];
+}
+
+export interface RecommendationReq {
+  id: string;
+  refereeName: string;
+  refereeEmail: string;
+  refereeTitle?: string | null;
+  relationship?: string | null;
+  message?: string | null;
+  dueDate?: string | null;
+  status: 'REQUESTED' | 'VIEWED' | 'IN_PROGRESS' | 'COMPLETED' | 'DECLINED' | 'CANCELLED';
+  refereeNote?: string | null;
+  lastEmailedAt?: string | null;
+  createdAt: string;
+  applicationIds: string[];
+  submittedIds: string[];
+  applications: { id: string; university: string; program: string; deadline?: string | null; submitted: boolean }[];
+  link?: string;
 }

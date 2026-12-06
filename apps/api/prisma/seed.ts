@@ -311,9 +311,19 @@ async function main() {
 
   await prisma.$transaction(
     async (tx) => {
-      for (const u of d.universities) await tx.university.upsert({ where: { id: u.id }, create: u, update: u });
-      for (const p of d.programs) await tx.program.upsert({ where: { id: p.id }, create: p, update: p });
-      for (const p of d.professors) await tx.professor.upsert({ where: { id: p.id }, create: p, update: p });
+      // source 'seed' marks rows from the curated CSVs; directory imports never overwrite their text.
+      for (const u0 of d.universities) {
+        const u = { ...u0, source: 'seed', countryCode: ({ 'United States': 'US', 'United Kingdom': 'GB', Canada: 'CA', Australia: 'AU' } as Record<string, string>)[u0.country ?? 'United States'] ?? null };
+        await tx.university.upsert({ where: { id: u.id }, create: u, update: u });
+      }
+      for (const p0 of d.programs) {
+        const p = { ...p0, source: 'seed' };
+        await tx.program.upsert({ where: { id: p.id }, create: p, update: p });
+      }
+      for (const p0 of d.professors) {
+        const p = { ...p0, source: 'seed' };
+        await tx.professor.upsert({ where: { id: p.id }, create: p, update: p });
+      }
       for (const { csvHash, ...u } of d.users) {
         const row = { ...u, passwordHash: csvHash ?? devHash };
         // Seeded accounts predate onboarding (see migration 20261022000400): they skip the setup gate.

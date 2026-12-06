@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, CheckCircle2, Clock, Download, FileText, Filter, Hourglass, IdCard, Plus, Search, Send, XCircle } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock, Download, FileText, Filter, Hourglass, IdCard, Plus, Search, Send, XCircle, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
 import { ApplicationFormModal } from '@/components/application-form';
@@ -109,6 +109,7 @@ export default function ApplicationsPage() {
           </div>
           <Button variant="ghost" onClick={() => setShowFilter(!showFilter)}><Filter className="h-4 w-4" /> Filter</Button>
           <Button variant="ghost" onClick={exportCsv}><Download className="h-4 w-4" /> Export</Button>
+          <Link href="/applications/costs" data-tour="apps-costs"><Button variant="ghost"><Scale className="h-4 w-4" /> Costs & offers</Button></Link>
           <Button onClick={() => setForm({ open: true })} disabled={atCap} title={atCap ? 'Plan limit reached' : undefined} data-tour="apps-add">
             <Plus className="h-4 w-4" /> Add application
           </Button>

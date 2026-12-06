@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar, Badge, Button, Card, cx, Empty, ErrorNote, Field, Input, Pagination, Segmented, Select, Spinner, Tag } from '@/components/ui';
 import { api, useApi } from '@/lib/api';
-import { fmtNum } from '@/lib/format';
+import { fmtNum, profName } from '@/lib/format';
 import type { OpenPosition, Paged, ProfessorRow } from '@/lib/types';
 
 interface Facets {
@@ -125,6 +125,7 @@ export function ProfessorBrowser({ universityId, initialQuery = '' }: { universi
               <option value="relevance">Search relevance</option>
               {!!facets?.withHIndex && <option value="hIndex">h-index</option>}
               {!!facets?.withCitations && <option value="citations">Citations</option>}
+              <option value="active">Recently published</option>
               <option value="name">Name</option>
             </Select>
           </label>
@@ -153,9 +154,9 @@ export function ProfessorBrowser({ universityId, initialQuery = '' }: { universi
                       <Avatar name={p.name} src={p.photoUrl} size={grid ? 64 : 96} />
                       <div className="min-w-0">
                         <Link href={`/professors/${p.id}`} className="text-xl font-semibold hover:text-brand-700">
-                          Prof. {p.name}
+                          {profName(p)}
                         </Link>
-                        <p className="mt-1 text-ink-mute">{p.title ?? p.academicRank ?? p.department}</p>
+                        <p className="mt-1 text-ink-mute">{p.title ?? p.academicRank ?? (p.source === 'openalex' ? `Researcher${p.department ? ` · ${p.department}` : ''}` : p.department)}</p>
                         {!universityId && <p className="text-sm text-ink-faint">{p.universityName}{p.universityCsRank ? ` · ${p.universityCsRank.replace(/ in Computer Science/i, ' CS')}` : ''}</p>}
                         <div className="mt-3 flex flex-wrap gap-2">
                           {[...p.researchAreas].sort((a, b) => Number(p.matchedAreas?.includes(b)) - Number(p.matchedAreas?.includes(a))).slice(0, 4).map((a) =>
@@ -179,6 +180,8 @@ export function ProfessorBrowser({ universityId, initialQuery = '' }: { universi
                         {[
                           ['h-index', p.hIndex != null ? fmtNum(p.hIndex) : null],
                           ['Citations', p.citationCount != null ? fmtNum(p.citationCount) : null],
+                          ['Papers, last 3 years', p.recentWorksCount != null ? fmtNum(p.recentWorksCount) : null],
+                          ['Last published', p.lastActiveYear != null ? String(p.lastActiveYear) : null],
                           ['Department', p.department ?? null],
                           ['Openings', openingsText(p.openPositions)],
                         ]

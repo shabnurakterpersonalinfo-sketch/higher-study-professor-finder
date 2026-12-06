@@ -108,6 +108,24 @@ a feature comparison table, and billing FAQs. Upgrading goes to a checkout page 
 changes right away, the 12-month term, access-until date and gateway choice (Nagad shown as
 unavailable until it's configured). After payment the page confirms what was unlocked.
 
+## Launch release (December 2026)
+
+The student journey from first search to submitted application, before the visa step:
+
+- **Discover:** real universities and researchers (OpenAlex/ROR), US programmes (College
+  Scorecard), Australian courses (CRICOS), official register badges, a programme explorer with
+  tuition in taka, researcher metrics, and a curated scholarship list with deadline reminders.
+- **Reach out and prepare:** SOP, CV and email studio with templates, an instant check and AI
+  drafts/reviews (Pro+), a private document vault (Starter+), and recommendation requests by
+  private link that referees confirm without an account (Pro+).
+- **Apply and fund:** fee, tuition, living cost and funding per application, an offer comparison
+  in taka, deadline and offer-reply reminders, notification preferences, and a journey card on
+  the dashboard.
+- **Admin:** Data sources (run importers, upload registers, merge duplicates) and Scholarships.
+- **Public landing page** at `/`.
+
+Data setup: [docs/REAL_DATA.md](docs/REAL_DATA.md).
+
 ## Repository layout
 
 ```
@@ -140,8 +158,10 @@ admin & workers, web UI) — see [docs/STREAMS.md](docs/STREAMS.md) for ownershi
 
 ```bash
 npm run typecheck                       # API + web
-npm test                                # API unit tests (56 tests: guards incl. the setup gate, auth secrets/tokens/cookies, cache keys, CSV, derivations, import rows, checklist)
-API=http://localhost:4000/api/v1 ./apps/api/test/smoke.sh   # needs a freshly seeded DB
+npm test                                # API unit tests (78: guards, auth, cache keys, CSV, derivations, import rows, checklist, data-source parsers, writing checks, vault file checks)
+API=http://localhost:4000/api/v1 ./apps/api/test/smoke-launch.sh   # launch features (61 checks); freshly seeded DB
+API=http://localhost:4000/api/v1 ./apps/api/test/smoke.sh          # core flows (155 checks); freshly seeded DB
+cd apps/api && npx ts-node test/sync-integration.ts                 # importers on recorded samples (19 checks); freshly seeded DB
 ```
 
 The smoke test runs against the CSV data: logins for the seeded users, RBAC, the match ranking
@@ -160,7 +180,9 @@ disabled accounts).
   the spreadsheet export — see [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 - **Nagad** checkout is a stub (needs merchant keys); **bKash** is implemented but unverified
   against a live merchant account.
-- Attachments are stored as filenames/URLs; there's no file upload service yet.
-- AI Tools is a placeholder page.
+- UK and Canadian programme lists have no open source: add them by CSV import or a partner feed (see docs/REAL_DATA.md).
+- AI drafts and reviews need `ANTHROPIC_API_KEY`; without it students get the rule-based check and templates.
+- Premium's counsellor review and strategy call are delivered by people; there is no booking tool in the app yet.
+- Documents are stored in Postgres (10 MB per file); move to object storage if the vault grows past a few GB.
 - Application plan caps check then insert, so two simultaneous creates could exceed the cap by one.
 - Prisma 6+ renames the `fullTextSearch` preview feature to `fullTextSearchPostgres`.

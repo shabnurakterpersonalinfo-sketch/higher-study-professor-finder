@@ -1,0 +1,9 @@
+{"metadata":{"page":0,"total":1982,"per_page":2},"results":[
+{"id":100654,"school.name":"Alabama A & M University","school.city":"Normal","school.state":"AL","school.school_url":"www.aamu.edu/",
+ "latest.programs.cip_4_digit":[
+  {"code":"0110","title":"Food Science and Technology.","unit_id":100654,"credential":{"level":5,"title":"Master's Degree"}},
+  {"code":"0110","title":"Food Science and Technology.","unit_id":100654,"credential":{"level":6,"title":"Doctoral Degree"}},
+  {"code":"1107","title":"Computer Science.","unit_id":100654,"credential":{"level":3,"title":"Bachelor's Degree"}}]},
+{"id":186867,"school.name":"Stevens Institute of Technology","school.city":"Hoboken","school.state":"NJ","school.school_url":"https://www.stevens.edu/",
+ "latest":{"programs":{"cip_4_digit":[{"code":"1107","title":"Computer Science.","credential":{"level":5,"title":"Master's Degree"}}]}}}
+]}

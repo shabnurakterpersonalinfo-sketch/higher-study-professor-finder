@@ -1,0 +1,13 @@
+{"meta":{"count":3,"per_page":200,"next_cursor":null},"results":[
+{"id":"https://openalex.org/A5042962646","orcid":"https://orcid.org/0000-0002-7183-4083","display_name":"Douglas G. Altman","works_count":1447,"cited_by_count":1012669,"summary_stats":{"2yr_mean_citedness":1.57,"h_index":301,"i10_index":872},
+ "topics":[{"id":"https://openalex.org/T10206","display_name":"Meta-analysis and systematic reviews","count":858,"subfield":{"display_name":"Statistics, Probability and Uncertainty"},"field":{"display_name":"Decision Sciences"}}],
+ "counts_by_year":[{"year":2016,"works_count":20,"cited_by_count":100},{"year":2018,"works_count":4,"cited_by_count":100}],
+ "last_known_institutions":[{"id":"https://openalex.org/I40120149","display_name":"University of Oxford","country_code":"GB","type":"education"}]},
+{"id":"https://openalex.org/A5000000001","orcid":null,"display_name":"Jane Q. Researcher","works_count":85,"cited_by_count":4200,"summary_stats":{"h_index":31,"i10_index":60},
+ "topics":[{"id":"https://openalex.org/T1","display_name":"Machine Learning in Healthcare","count":30,"subfield":{"display_name":"Artificial Intelligence"},"field":{"display_name":"Computer Science"}},{"id":"https://openalex.org/T2","display_name":"Federated Learning","count":12,"subfield":{"display_name":"Artificial Intelligence"},"field":{"display_name":"Computer Science"}}],
+ "counts_by_year":[{"year":2024,"works_count":9,"cited_by_count":500},{"year":2025,"works_count":11,"cited_by_count":700},{"year":2026,"works_count":4,"cited_by_count":300}],
+ "last_known_institutions":[{"id":"https://openalex.org/I40120149","display_name":"University of Oxford","country_code":"GB","type":"education"}]},
+{"id":"https://openalex.org/A5000000002","orcid":"https://orcid.org/0000-0001-0000-0002","display_name":"Low H. Index","works_count":25,"cited_by_count":90,"summary_stats":{"h_index":4,"i10_index":1},
+ "topics":[],"counts_by_year":[{"year":2026,"works_count":3,"cited_by_count":10}],
+ "last_known_institutions":[{"id":"https://openalex.org/I40120149","display_name":"University of Oxford"}]}
+]}

@@ -3,6 +3,7 @@
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { profName } from '@/lib/format';
 import type { Paged, ProfessorRow } from '@/lib/types';
 import { Avatar, cx, Input } from './ui';
 
@@ -25,7 +26,7 @@ export function ProfessorPicker({ value, onChange }: { value: ProfessorRow | nul
       <div className="flex items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2.5">
         <Avatar name={value.name} src={value.photoUrl} size={36} />
         <div className="flex-1">
-          <p className="text-sm font-medium">Prof. {value.name}</p>
+          <p className="text-sm font-medium">{profName(value)}</p>
           <p className="text-xs text-ink-mute">{value.universityName}</p>
         </div>
         <button type="button" className="text-xs font-medium text-brand-700" onClick={() => onChange(null)}>
@@ -45,7 +46,7 @@ export function ProfessorPicker({ value, onChange }: { value: ProfessorRow | nul
               <button type="button" onClick={() => onChange(p)} className={cx('flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-canvas')}>
                 <Avatar name={p.name} src={p.photoUrl} size={32} />
                 <span className="flex-1">
-                  <span className="block text-sm font-medium">Prof. {p.name}</span>
+                  <span className="block text-sm font-medium">{profName(p)}</span>
                   <span className="block text-xs text-ink-mute">{p.universityName} · {p.researchAreas.slice(0, 2).join(', ')}</span>
                 </span>
               </button>

@@ -1,12 +1,12 @@
 'use client';
 
-import { Bookmark, Briefcase, ChevronLeft, ChevronRight, ExternalLink, Landmark, Mail, MailPlus, MessageSquareReply, Sparkles } from 'lucide-react';
+import { PenLine, Bookmark, Briefcase, ChevronLeft, ChevronRight, ExternalLink, Landmark, Mail, MailPlus, MessageSquareReply, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar, Badge, Button, Card, cx, ErrorNote, SectionTitle, Spinner } from '@/components/ui';
 import { api, ApiError, useApi } from '@/lib/api';
-import { fmtDate, fmtNum, REPLY } from '@/lib/format';
+import { fmtDate, fmtNum, REPLY, profName } from '@/lib/format';
 import type { ProfessorDetail } from '@/lib/types';
 
 const responseTime = (h?: number | null) => (h == null ? '—' : h < 48 ? `${h} h` : `${Math.round(h / 24)} days`);
@@ -40,11 +40,15 @@ export default function ProfessorProfilePage() {
     await (!saved ? api('/saved', { method: 'POST', json: { type: 'PROFESSOR', targetId: id } }) : api(`/saved/PROFESSOR/${id}`, { method: 'DELETE' }));
   };
   const matched = new Set(p.matchedAreas ?? []);
+  const imported = /orcid\.org|openalex\.org/.test(p.profileLink ?? '');
   const links = [
-    ['Faculty page', p.profileLink],
+    [imported ? null : 'Faculty page', p.profileLink],
     ['Google Scholar', p.googleScholarLink],
     ['Lab website', p.labWebsite],
-  ].filter((l): l is [string, string] => !!l[1]);
+    ['ORCID profile', p.orcid ? `https://orcid.org/${p.orcid}` : null],
+    ['Publications (OpenAlex)', p.openalexId ? `https://openalex.org/${p.openalexId}` : null],
+    ['University website', p.university.website ?? null],
+  ].filter((l): l is [string, string] => !!l[0] && !!l[1]);
   const s = p.outreachStats;
 
   const TrackBtn = (
@@ -61,7 +65,7 @@ export default function ProfessorProfilePage() {
           <ChevronRight className="h-4 w-4 text-ink-faint" />
           <Link href={`/universities/${p.university.id}`} className="text-brand-600">{p.university.name}</Link>
           <ChevronRight className="h-4 w-4 text-ink-faint" />
-          <span>Prof. {p.name}</span>
+          <span>{profName(p)}</span>
         </nav>
         {TrackBtn}
       </div>
@@ -71,7 +75,7 @@ export default function ProfessorProfilePage() {
         <div className="flex flex-wrap gap-8">
           <Avatar name={p.name} src={p.photoUrl} size={112} />
           <div className="min-w-[260px] flex-1">
-            <h1 className="text-3xl font-semibold">Prof. {p.name}</h1>
+            <h1 className="text-3xl font-semibold">{profName(p)}</h1>
             {p.title && <p className="mt-1 text-lg text-ink-soft">{p.title}</p>}
             <p className="mt-3 flex items-center gap-2 text-ink-mute"><Landmark className="h-4 w-4" /> {p.university.name} · {p.university.location}</p>
             {p.department && <p className="mt-1 flex items-center gap-2 text-ink-mute"><Briefcase className="h-4 w-4" /> {p.department}</p>}
@@ -87,8 +91,10 @@ export default function ProfessorProfilePage() {
           <dl className="grid grid-cols-2 gap-x-10 gap-y-5 self-start">
             <Metric label="h-index" value={p.hIndex != null ? fmtNum(p.hIndex) : null} />
             <Metric label="Citations" value={p.citationCount != null ? fmtNum(p.citationCount) : null} />
+            <Metric label="Papers, last 3 years" value={p.recentWorksCount != null ? fmtNum(p.recentWorksCount) : null} />
+            <Metric label="Last published" value={p.lastActiveYear != null ? String(p.lastActiveYear) : null} />
             <Metric label="University CS rank" value={p.university.csRank?.replace(/ in Computer Science/i, '') ?? null} />
-            <Metric label="Taking students" value={p.acceptingStudents ? 'Yes' : 'Not now'} />
+            <Metric label="Taking students" value={p.source === 'openalex' && !p.acceptingStudents ? 'Ask them' : p.acceptingStudents ? 'Yes' : 'Not now'} />
           </dl>
         </div>
       </Card>
@@ -98,6 +104,12 @@ export default function ProfessorProfilePage() {
           <Card className="p-6">
             <SectionTitle>About</SectionTitle>
             {p.bio ? <p className="leading-relaxed text-ink-soft">{p.bio}</p> : <p className="text-sm text-ink-mute">No biography yet. Check the links for their latest work before you write.</p>}
+            {p.source === 'openalex' && (
+              <p className="mt-4 rounded-xl bg-canvas px-4 py-3 text-sm text-ink-mute">
+                Research data from <a className="text-brand-600" href={`https://openalex.org/${p.openalexId}`} target="_blank" rel="noreferrer">OpenAlex</a>
+                {p.lastSyncedAt ? `, updated ${fmtDate(p.lastSyncedAt)}` : ''}. Their title and whether they take students aren’t published there, so check their faculty page before you write.
+              </p>
+            )}
           </Card>
 
           <Card className="p-6">
@@ -161,6 +173,9 @@ export default function ProfessorProfilePage() {
                 <Button className="mt-5 w-full" size="lg"><Mail className="h-4 w-4" /> Send Email & Log It</Button>
               </a>
             )}
+            <Link href={`/writing?new=EMAIL&professorId=${p.id}`} className="mt-3 block">
+              <Button variant="secondary" className="w-full"><PenLine className="h-4 w-4" /> Draft an email</Button>
+            </Link>
             <Button variant="ghost" className="mt-3 w-full" onClick={toggleSave}>
               <Bookmark className={cx('h-4 w-4', saved && 'fill-brand-600 text-brand-600')} /> {saved ? 'Saved' : 'Save Professor'}
             </Button>

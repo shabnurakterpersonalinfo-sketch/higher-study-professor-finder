@@ -96,7 +96,15 @@ SMTP_PORT=${{api.SMTP_PORT}}
 SMTP_USER=${{api.SMTP_USER}}
 SMTP_PASS=${{api.SMTP_PASS}}
 MAIL_FROM=${{api.MAIL_FROM}}
+# Real directory data (see docs/REAL_DATA.md)
+OPENALEX_API_KEY=<free key from openalex.org/settings/api>
+OPENALEX_MAILTO=<your email>
+SCORECARD_API_KEY=<free key from api.data.gov/signup>
 ```
+
+Optional on **api** and **worker**: `ANTHROPIC_API_KEY` (AI drafts and reviews for Pro and
+Premium; without it students get the instant check and templates), `AI_MODEL`, and
+`FX_RATES_BDT` (approximate exchange rates for taka comparisons).
 
 **Settings:** **Deploy → Custom start command:** `node dist/worker.js`. No domain, no healthcheck,
 no pre-deploy command. Watch paths: `apps/api/**`. Keep it at **1 replica** (the schedulers are
@@ -160,6 +168,12 @@ The database starts empty. Either:
   ```
 
   Then log in again. Add universities, programs and professors from **Admin → CSV import**.
+
+## Launch data
+
+After the first deploy of the December 2026 release (migration `20261206000000_launch`), sign in
+as an admin and follow [REAL_DATA.md](REAL_DATA.md) → First import. The scholarship list is
+created automatically on the API's first start; check its dates under Admin → Scholarships.
 
 ## Updating
 

@@ -83,3 +83,26 @@ export const uniInitials = (name: string) =>
     .map((w) => w[0])
     .join('')
     .slice(0, 5);
+
+/** Imported researchers (OpenAlex) aren't confirmed faculty, so they get no "Prof." until an admin sets a rank. */
+export const profName = (p: { name: string; source?: string; academicRank?: string | null }) =>
+  p.source === 'openalex' && !p.academicRank ? p.name : `Prof. ${p.name}`;
+
+export const fmtMoney = (n?: number | null, currency?: string | null) =>
+  n == null ? '—' : `${currency === 'BDT' || !currency ? '' : currency + ' '}${Math.round(n).toLocaleString('en-US')}${currency === 'BDT' ? ' BDT' : ''}`;
+
+/** "≈ 12.2 lakh BDT" — how families in Bangladesh talk about large sums. */
+export const fmtLakh = (bdt?: number | null) => {
+  if (bdt == null) return '—';
+  if (bdt >= 100_000) return `≈ ${(bdt / 100_000).toFixed(bdt >= 10_000_000 ? 0 : 1)} lakh BDT`;
+  return `≈ ${Math.round(bdt).toLocaleString('en-US')} BDT`;
+};
+
+export const fmtBytes = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+export const REGISTER_LABEL: Record<string, string> = {
+  SCORECARD: 'US Dept. of Education',
+  OFS: 'OfS register',
+  DLI: 'Canada DLI',
+  CRICOS: 'CRICOS',
+};

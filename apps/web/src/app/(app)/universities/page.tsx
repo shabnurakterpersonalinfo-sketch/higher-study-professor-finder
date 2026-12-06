@@ -1,12 +1,12 @@
 'use client';
 
-import { ChevronDown, ChevronUp, GraduationCap, Heart, MapPin, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, GraduationCap, Heart, MapPin, ShieldCheck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
 import { MatchReasons, MatchRing } from '@/components/match';
 import { Badge, Button, Card, cx, Empty, ErrorNote, Field, Input, Pagination, Select, Spinner } from '@/components/ui';
 import { api, qs, useApi } from '@/lib/api';
-import { FUNDING, shortRank, uniInitials } from '@/lib/format';
+import { FUNDING, REGISTER_LABEL, shortRank, uniInitials } from '@/lib/format';
 import type { Paged, University } from '@/lib/types';
 
 interface Facets {
@@ -30,7 +30,8 @@ function Panel({ title, children, defaultOpen = true }: { title: string; childre
   );
 }
 
-const empty = { q: '', degreeLevel: '', funding: '', states: [] as string[], maxRank: '', maxFee: '', researchArea: '', noWes: false, feeWaiver: false, hasFaculty: false };
+const COUNTRY_OPTIONS = ['United States', 'United Kingdom', 'Canada', 'Australia'];
+const empty = { q: '', countries: [] as string[], degreeLevel: '', funding: '', states: [] as string[], maxRank: '', maxFee: '', researchArea: '', noWes: false, feeWaiver: false, hasFaculty: false };
 
 export default function UniversitiesPage() {
   const [draft, setDraft] = useState(empty);
@@ -45,6 +46,7 @@ export default function UniversitiesPage() {
     '/universities' +
     qs({
       q: applied.q,
+      countries: applied.countries,
       degreeLevel: applied.degreeLevel,
       funding: applied.funding,
       states: applied.states,
@@ -85,6 +87,19 @@ export default function UniversitiesPage() {
         </div>
         {showFilters && (
           <div className="space-y-4" data-tour="uni-filters">
+            <Panel title="Country">
+              <div className="flex flex-wrap gap-2">
+                {COUNTRY_OPTIONS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setDraft((d) => ({ ...d, countries: d.countries.includes(c) ? d.countries.filter((x) => x !== c) : [...d.countries, c] }))}
+                    className={cx('rounded-full px-3 py-1 text-[13px] ring-1', draft.countries.includes(c) ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-soft ring-line hover:ring-slate-300')}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </Panel>
             <Panel title="Program">
               <Field label="Degree level">
                 <Select value={draft.degreeLevel} onChange={(e) => setDraft({ ...draft, degreeLevel: e.target.value })}>
@@ -121,7 +136,7 @@ export default function UniversitiesPage() {
               </Field>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.hasFaculty} onChange={(e) => setDraft({ ...draft, hasFaculty: e.target.checked })} /> Has listed faculty</label>
             </Panel>
-            <Panel title="Location" defaultOpen={false}>
+            <Panel title="US state" defaultOpen={false}>
               <div className="flex flex-wrap gap-2">
                 {(facets?.states ?? []).map((s) => (
                   <button
@@ -186,7 +201,10 @@ export default function UniversitiesPage() {
                         <div>
                           <h3 className="text-xl font-semibold">{u.name}</h3>
                           <p className="mt-1 flex items-center gap-1 text-ink-mute"><MapPin className="h-4 w-4" /> {u.location}, {u.country}</p>
-                          {u.csRank && <Badge tone="violet" className="mt-2">{u.csRank}</Badge>}
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {u.csRank && <Badge tone="violet">{u.csRank}</Badge>}
+                            {(u.registers ?? []).map((r) => <Badge key={r} tone="green" className="gap-1"><ShieldCheck className="h-3 w-3" />{REGISTER_LABEL[r] ?? r}</Badge>)}
+                          </div>
                         </div>
                         <button onClick={() => toggleSave(u.id)} aria-label="Save university" className="p-1">
                           <Heart className={cx('h-6 w-6', saved[u.id] ? 'fill-red-500 text-red-500' : 'text-ink-faint')} />

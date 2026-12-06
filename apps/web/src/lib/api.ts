@@ -199,3 +199,8 @@ export async function apiDownload(path: string, filename: string) {
   Object.assign(document.createElement('a'), { href: url, download: filename }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Authenticated multipart upload (document vault, register files). */
+export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  return api<T>(path, { method: 'POST', body: form });
+}

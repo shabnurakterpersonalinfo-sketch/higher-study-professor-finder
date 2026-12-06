@@ -14,7 +14,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApplicationStatus, Prisma } from '@prisma/client';
-import { IsBoolean, IsDateString, IsEnum, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsIn, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { CURRENCIES, fxRates, toBdt } from '../../common/fx';
 import { IsId } from '../../common/validators';
 import { buildChecklist, checklistProgress } from '../../common/checklist';
 import { Keys, TTL, hashQuery } from '../../common/cache/cache-keys';
@@ -51,6 +52,15 @@ class ApplicationFieldsDto {
   @IsOptional() @IsBoolean() ieltsSubmitted?: boolean;
   @IsOptional() @IsBoolean() toeflSubmitted?: boolean;
   @IsOptional() @IsString() notes?: string;
+  // Funding & cost (launch)
+  @IsOptional() @IsIn([...CURRENCIES]) feeCurrency?: string;
+  @IsOptional() @IsNumber() @Min(0) tuitionPerYear?: number;
+  @IsOptional() @IsIn([...CURRENCIES]) tuitionCurrency?: string;
+  @IsOptional() @IsNumber() @Min(0) livingCostPerYear?: number;
+  @IsOptional() @IsIn(['NONE', 'SCHOLARSHIP', 'ASSISTANTSHIP', 'FELLOWSHIP', 'TUITION_WAIVER']) fundingType?: string;
+  @IsOptional() @IsNumber() @Min(0) fundingAmountPerYear?: number;
+  @IsOptional() @IsString() @MaxLength(1000) fundingNotes?: string;
+  @IsOptional() @IsDateString() offerDeadline?: string;
 }
 
 class CreateApplicationDto extends ApplicationFieldsDto {
@@ -63,7 +73,7 @@ class ListQueryDto {
   @IsOptional() @IsString() country?: string;
 }
 
-const DATE_FIELDS = ['appliedAt', 'deadline', 'expectedDecisionDate', 'enrollmentDate', 'interviewAt'] as const;
+const DATE_FIELDS = ['appliedAt', 'deadline', 'expectedDecisionDate', 'enrollmentDate', 'interviewAt', 'offerDeadline'] as const;
 const PROGRAM_FIELDS = {
   id: true, programName: true, degreeLevel: true, deadlineDate: true, applicationFee: true, feeWaiverType: true,
   greRequired: true, ieltsRequirement: true, limitationsNotes: true, wesRequired: true, fundingLevel: true,
@@ -119,6 +129,54 @@ export class ApplicationsService {
         total: items.length,
       };
     });
+  }
+
+  /**
+   * Fees paid / pending across every application, and a yearly net-cost
+   * comparison (tuition + living − funding) for offers and interviews, in BDT.
+   */
+  async costs(user: AuthUser) {
+    const studentId = requireStudent(user);
+    const apps = await this.prisma.application.findMany({
+      where: { studentId },
+      include: { program: { select: { programName: true, degreeLevel: true, tuitionPerYear: true, tuitionCurrency: true, durationMonths: true, university: { select: { name: true, country: true } } } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const fee = (a: (typeof apps)[number]) => toBdt(a.feeAmount, a.feeCurrency ?? 'USD');
+    const fees = {
+      paidBdt: apps.filter((a) => a.feeStatus === 'PAID').reduce((s, a) => s + (fee(a) ?? 0), 0),
+      pendingBdt: apps.filter((a) => a.feeStatus === 'PENDING' || (!a.feeStatus && a.feeAmount)).reduce((s, a) => s + (fee(a) ?? 0), 0),
+      waived: apps.filter((a) => a.feeStatus === 'WAIVED').length,
+      unknown: apps.filter((a) => a.feeAmount == null && a.feeStatus !== 'WAIVED' && a.feeStatus !== 'NOT_REQUIRED').length,
+    };
+    const offers = apps
+      .filter((a) => ['ACCEPTED', 'INTERVIEW', 'VISA'].includes(a.status))
+      .map((a) => {
+        const cur = a.tuitionCurrency ?? a.program.tuitionCurrency ?? null;
+        const tuition = a.tuitionPerYear ?? a.program.tuitionPerYear ?? null;
+        const living = a.livingCostPerYear ?? null;
+        const funding = a.fundingAmountPerYear ?? 0;
+        const net = tuition == null && living == null ? null : (tuition ?? 0) + (living ?? 0) - funding;
+        return {
+          id: a.id,
+          status: a.status,
+          program: a.program.programName,
+          degreeLevel: a.program.degreeLevel,
+          university: a.program.university.name,
+          country: a.program.university.country,
+          currency: cur,
+          tuitionPerYear: tuition,
+          tuitionFromOffer: a.tuitionPerYear != null,
+          livingCostPerYear: living,
+          fundingType: a.fundingType,
+          fundingAmountPerYear: a.fundingAmountPerYear,
+          netPerYear: net,
+          netPerYearBdt: toBdt(net, cur),
+          offerDeadline: a.offerDeadline,
+        };
+      })
+      .sort((x, y) => (x.netPerYearBdt ?? Infinity) - (y.netPerYearBdt ?? Infinity));
+    return { fees, offers, rates: fxRates(), ratesNote: 'Approximate rates for comparison only. Check the bank rate before you pay.' };
   }
 
   async get(user: AuthUser, id: string) {
@@ -183,6 +241,11 @@ export class ApplicationsController {
   @Get()
   board(@CurrentUser() u: AuthUser, @Query() q: ListQueryDto) {
     return this.svc.board(u, q);
+  }
+
+  @Get('costs')
+  costs(@CurrentUser() u: AuthUser) {
+    return this.svc.costs(u);
   }
 
   @Get(':id')

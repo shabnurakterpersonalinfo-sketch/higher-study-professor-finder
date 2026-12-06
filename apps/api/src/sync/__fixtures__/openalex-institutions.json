@@ -1,0 +1,4 @@
+{"meta":{"count":616,"per_page":2,"next_cursor":null},"results":[
+{"id":"https://openalex.org/I40120149","ror":"https://ror.org/052gg0110","display_name":"University of Oxford","country_code":"GB","type":"education","homepage_url":"https://www.ox.ac.uk","works_count":632863,"cited_by_count":29746639,"summary_stats":{"2yr_mean_citedness":5.22,"h_index":1493,"i10_index":272630},"geo":{"city":"Oxford","region":"England","country_code":"GB","country":"United Kingdom","latitude":51.75222,"longitude":-1.25596}},
+{"id":"https://openalex.org/I111979921","ror":"https://ror.org/02t274463","display_name":"Stevens Institute of Technology","country_code":"US","type":"education","homepage_url":"http://www.stevens.edu/","works_count":21000,"cited_by_count":500000,"summary_stats":{"h_index":180,"i10_index":5000},"geo":{"city":"Hoboken","region":"New Jersey","country_code":"US","country":"United States"}}
+]}

@@ -1,7 +1,9 @@
 {
   "name": "higherstudy",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:api": "npm run start:dev -w @higherstudy/api",
     "dev:worker": "npm run worker:dev -w @higherstudy/api",
@@ -10,5 +12,8 @@
     "db:seed": "npm run prisma:seed -w @higherstudy/api",
     "typecheck": "npm run typecheck -w @higherstudy/api && npm run typecheck -w @higherstudy/web",
     "test": "npm test -w @higherstudy/api"
+  },
+  "dependencies": {
+    "railway": "^3.16.0"
   }
 }

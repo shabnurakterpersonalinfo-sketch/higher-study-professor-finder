@@ -1,9 +1,14 @@
 'use client';
 
 import {
+  Award,
+  BookOpen,
+  Database,
+  FileSignature,
+  FolderLock,
+  PenLine,
   Bell,
   Bookmark,
-  Bot,
   Building2,
   ChevronDown,
   CreditCard,
@@ -34,22 +39,33 @@ import { useAuth } from '@/lib/auth';
 import { OnboardingProvider, useOnboarding } from '@/lib/onboarding';
 import { fmtDate, PLAN_LABEL } from '@/lib/format';
 import type { Role } from '@/lib/types';
-import { Avatar, Badge, cx, Spinner } from './ui';
+import { Avatar, cx, Spinner } from './ui';
 
 type NavItem = { href: string; label: string; icon: ReactNode; roles?: Role[] };
 
 const STUDENT_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: <LayoutGrid /> },
   { href: '/universities', label: 'Universities', icon: <Landmark /> },
+  { href: '/programs', label: 'Programmes', icon: <BookOpen /> },
   { href: '/professors', label: 'Professors', icon: <GraduationCap /> },
+  { href: '/scholarships', label: 'Scholarships', icon: <Award /> },
   { href: '/email-tracker', label: 'Email tracker', icon: <MailCheck /> },
   { href: '/applications', label: 'Applications', icon: <FileText /> },
+  { href: '/writing', label: 'SOP & CV studio', icon: <PenLine /> },
+  { href: '/documents', label: 'Documents', icon: <FolderLock /> },
+  { href: '/recommendations', label: 'Recommendations', icon: <FileSignature /> },
   { href: '/visa', label: 'Visa reminders', icon: <Plane /> },
   { href: '/saved', label: 'Saved items', icon: <Bookmark /> },
-  { href: '/ai-tools', label: 'AI Tools', icon: <Bot /> },
-  { href: '/profile', label: 'Profile', icon: <User /> },
+];
+
+/**
+ * Account destinations live in one place — the avatar menu (top right) — not in the
+ * sidebar, which is reserved for the places you work in.
+ */
+const ACCOUNT_NAV: (NavItem & { studentOnly?: boolean })[] = [
+  { href: '/profile', label: 'Profile', icon: <User />, studentOnly: true },
+  { href: '/purchase-plan', label: 'Plans & billing', icon: <CreditCard />, studentOnly: true },
   { href: '/settings', label: 'Settings', icon: <Settings /> },
-  { href: '/purchase-plan', label: 'Plans & billing', icon: <CreditCard /> },
 ];
 
 const ADMIN_NAV: NavItem[] = [
@@ -58,6 +74,8 @@ const ADMIN_NAV: NavItem[] = [
   { href: '/admin/transactions', label: 'Reconcile payments', icon: <CreditCard />, roles: ['ADMIN', 'SUPER_ADMIN'] },
   { href: '/admin/directory', label: 'Directory', icon: <Building2 />, roles: ['ADMIN', 'SUPER_ADMIN'] },
   { href: '/admin/imports', label: 'CSV import', icon: <Upload />, roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { href: '/admin/data-sources', label: 'Data sources', icon: <Database />, roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { href: '/admin/scholarships', label: 'Scholarships', icon: <Award />, roles: ['ADMIN', 'SUPER_ADMIN'] },
   { href: '/superadmin/transactions', label: 'Transaction history', icon: <ScrollText />, roles: ['SUPER_ADMIN'] },
   { href: '/superadmin/audit-logs', label: 'Audit trail', icon: <ScrollText />, roles: ['SUPER_ADMIN'] },
   { href: '/superadmin/staff', label: 'Staff & roles', icon: <UserCog />, roles: ['SUPER_ADMIN'] },
@@ -92,7 +110,7 @@ function NavLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
 }
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { me, logout } = useAuth();
+  const { me } = useAuth();
   if (!me) return null;
   const isStaff = me.role !== 'GU';
   return (
@@ -125,30 +143,12 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
               <p className="px-3.5 pb-1.5 pt-5 text-[13px] font-medium text-ink-faint">Student view</p>
             </>
           )}
-          {STUDENT_NAV.filter((n) => !isStaff || ['/universities', '/professors', '/settings'].includes(n.href)).map((n) => (
+          {STUDENT_NAV.filter((n) => !isStaff || ['/universities', '/programs', '/professors'].includes(n.href)).map((n) => (
             <NavLink key={n.href} item={n} onClick={onClose} />
           ))}
         </nav>
-        {!isStaff && <PlanNudge />}
-        <div className="px-3 pb-4">
-          <button onClick={() => logout()} className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] text-ink-mute hover:bg-white/70 hover:text-ink">
-            <LogOut className="h-[18px] w-[18px]" /> Log out
-          </button>
-        </div>
       </aside>
     </>
-  );
-}
-
-/** Small plan card at the foot of the student sidebar. */
-function PlanNudge() {
-  const { me } = useAuth();
-  if (!me || me.plan === 'PREMIUM') return null;
-  return (
-    <Link href="/purchase-plan" className="mx-3 mb-2 block rounded-2xl bg-white p-4 shadow-card transition-shadow hover:shadow-lift">
-      <p className="text-[13px] text-ink-mute">You’re on {PLAN_LABEL[me.plan]}</p>
-      <p className="mt-0.5 text-sm font-medium text-brand-700">See what the next plan adds</p>
-    </Link>
   );
 }
 
@@ -239,10 +239,119 @@ function HelpButton() {
   );
 }
 
-function Topbar({ onMenu }: { onMenu: () => void }) {
+/**
+ * The single home for account actions: who you are, your plan, Profile, Plans &
+ * billing, Settings and Log out. Keyboard: Enter/Space opens, ↑/↓ move, Esc closes.
+ */
+function AccountMenu() {
   const { me, logout } = useAuth();
+  const { featureFor } = useOnboarding();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const path = usePathname();
+
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const click = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        (ref.current?.querySelector('button') as HTMLButtonElement | null)?.focus();
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      }
+    };
+    document.addEventListener('mousedown', click);
+    document.addEventListener('keydown', key);
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('mousedown', click);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  if (!me) return null;
+  const isStudent = me.role === 'GU';
+  const items = ACCOUNT_NAV.filter((n) => isStudent || !n.studentOnly);
+  const highlighted = items.some((n) => featureFor(n.href));
+
+  return (
+    <div className="relative" ref={ref} data-tour="account-menu">
+      <button
+        className="flex items-center gap-3 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-white"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+      >
+        <span className="relative">
+          <Avatar name={me.fullName} src={me.avatarUrl} size={38} />
+          {highlighted && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 animate-pulse-ring rounded-full bg-brand-600 ring-2 ring-canvas" aria-hidden />}
+        </span>
+        <span className="hidden max-w-[180px] text-left sm:block">
+          <span className="block truncate text-sm font-semibold text-ink">{me.fullName}</span>
+          <span className="block truncate text-xs text-ink-mute">{isStudent ? `${PLAN_LABEL[me.plan]} plan` : me.role === 'SUPER_ADMIN' ? 'Super admin' : 'Admin'}</span>
+        </span>
+        <ChevronDown className={cx('h-4 w-4 text-ink-faint transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div ref={menuRef} role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-72 animate-fade-up overflow-hidden rounded-2xl border border-line-soft bg-white shadow-pop">
+          <div className="flex items-center gap-3 border-b border-line-soft px-4 py-4">
+            <Avatar name={me.fullName} src={me.avatarUrl} size={40} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{me.fullName}</p>
+              <p className="truncate text-xs text-ink-mute">{me.email}</p>
+            </div>
+          </div>
+          {isStudent && me.plan !== 'PREMIUM' && (
+            <Link href="/purchase-plan" role="menuitem" className="mx-2 mt-2 flex items-center justify-between rounded-xl bg-brand-25 px-3 py-2.5 text-sm outline-none hover:bg-brand-50 focus-visible:bg-brand-50">
+              <span className="text-ink-soft">
+                <span className="font-medium text-ink">{PLAN_LABEL[me.plan]}</span> plan
+              </span>
+              <span className="font-medium text-brand-700">Upgrade</span>
+            </Link>
+          )}
+          <div className="p-2">
+            {items.map((n) => {
+              const f = featureFor(n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  role="menuitem"
+                  className={cx(
+                    'flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft outline-none transition-colors hover:bg-canvas hover:text-ink focus-visible:bg-canvas focus-visible:text-ink [&>svg]:h-4 [&>svg]:w-4',
+                    path === n.href && 'font-medium text-brand-700',
+                  )}
+                >
+                  {n.icon}
+                  <span className="flex-1">{n.label}</span>
+                  {f && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">{f.reason === 'UNLOCKED' ? 'Unlocked' : 'New'}</span>}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="border-t border-line-soft p-2">
+            <button role="menuitem" onClick={() => logout()} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink-soft outline-none hover:bg-canvas hover:text-ink focus-visible:bg-canvas">
+              <LogOut className="h-4 w-4" /> Log out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Topbar({ onMenu }: { onMenu: () => void }) {
+  const { me } = useAuth();
   const [q, setQ] = useState('');
-  const [menu, setMenu] = useState(false);
   const router = useRouter();
   if (!me) return null;
   return (
@@ -270,37 +379,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <HelpButton />
         <Bell_ />
         <div className="h-8 w-px bg-line" />
-        <div className="relative">
-          <button className="flex items-center gap-3" onClick={() => setMenu((m) => !m)}>
-            <Avatar name={me.fullName} src={me.avatarUrl} size={40} />
-            <span className="hidden text-left sm:block">
-              <span className="block text-sm font-semibold text-ink">{me.fullName}</span>
-              <span className="block text-xs text-ink-mute">{me.email}</span>
-            </span>
-            <ChevronDown className="h-4 w-4 text-ink-faint" />
-          </button>
-          {menu && (
-            <div className="absolute right-0 z-40 mt-2 w-56 animate-fade-up rounded-2xl border border-line-soft bg-white p-2 shadow-pop" onMouseLeave={() => setMenu(false)}>
-              <div className="px-3 py-2 text-xs text-ink-mute">
-                {me.role === 'GU' ? (
-                  <>
-                    Plan <Badge tone="indigo">{PLAN_LABEL[me.plan]}</Badge>
-                  </>
-                ) : (
-                  <Badge tone="violet">{me.role.replace('_', ' ')}</Badge>
-                )}
-              </div>
-              {me.role === 'GU' && (
-                <Link href="/profile" className="block rounded-xl px-3 py-2 text-sm hover:bg-canvas" onClick={() => setMenu(false)}>
-                  Profile
-                </Link>
-              )}
-              <button onClick={() => logout()} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50">
-                Log out
-              </button>
-            </div>
-          )}
-        </div>
+        <AccountMenu />
       </div>
     </header>
   );

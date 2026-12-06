@@ -23,7 +23,10 @@ export class ProfessorSearchDto {
   @IsOptional() @IsInt() @Min(0) minHIndex?: number;
   @IsOptional() @IsInt() @Min(0) minCitations?: number;
   /** fit = overlap with the caller's research interests (falls back to relevance with no profile). */
-  @IsOptional() @IsIn(['fit', 'relevance', 'hIndex', 'citations', 'name']) sort?: string;
+  @IsOptional() @IsArray() @IsIn(['United States', 'United Kingdom', 'Canada', 'Australia'], { each: true }) countries?: string[];
+  /** Only researchers who published in the last 3 years. */
+  @IsOptional() @IsBoolean() activeOnly?: boolean;
+  @IsOptional() @IsIn(['fit', 'relevance', 'hIndex', 'citations', 'active', 'name']) sort?: string;
   @IsOptional() @IsInt() @Min(1) page?: number;
   @IsOptional() @IsInt() @Min(1) @Max(100) pageSize?: number;
 }
@@ -51,7 +54,8 @@ export class UpdateProfessorDto extends PartialType(UpsertProfessorDto) {}
 /** Columns returned by search — never `searchVector` (Unsupported type). */
 const COLS = Prisma.sql`p."id", p."universityId", p."name", p."title", p."academicRank", p."email", p."department",
   p."photoUrl", p."hIndex", p."citationCount", p."acceptingStudents", p."researchAreas", p."openPositions",
-  u."name" AS "universityName", u."location" AS "universityLocation", u."csRank" AS "universityCsRank"`;
+  p."worksCount", p."recentWorksCount", p."lastActiveYear", p."orcid", p."openalexId", p."source",
+  u."name" AS "universityName", u."location" AS "universityLocation", u."csRank" AS "universityCsRank", u."country" AS "universityCountry"`;
 
 /** Platform-wide outreach stats are only shown once enough threads exist that no single student is identifiable. */
 const MIN_THREADS_FOR_STATS = 3;
@@ -101,6 +105,8 @@ export class ProfessorsService {
       if (dto.department) where.push(Prisma.sql`p."department" ILIKE ${'%' + dto.department + '%'}`);
       if (dto.academicRanks?.length) where.push(Prisma.sql`p."academicRank" = ANY(${dto.academicRanks}::text[])`);
       if (dto.minHIndex) where.push(Prisma.sql`p."hIndex" >= ${dto.minHIndex}`);
+      if (dto.countries?.length) where.push(Prisma.sql`u."country" = ANY(${dto.countries}::text[])`);
+      if (dto.activeOnly) where.push(Prisma.sql`p."lastActiveYear" >= ${new Date().getFullYear() - 2}`);
       if (dto.minCitations) where.push(Prisma.sql`p."citationCount" >= ${dto.minCitations}`);
       if (dto.openings?.length) {
         const ors = dto.openings.map((t) => Prisma.sql`p."openPositions" @> ${JSON.stringify([{ type: t }])}::jsonb`);
@@ -121,6 +127,8 @@ export class ProfessorsService {
           ? Prisma.sql`p."hIndex" DESC NULLS LAST, p."name"`
           : sort === 'citations'
             ? Prisma.sql`p."citationCount" DESC NULLS LAST, p."name"`
+            : sort === 'active'
+              ? Prisma.sql`p."recentWorksCount" DESC NULLS LAST, p."hIndex" DESC NULLS LAST`
             : sort === 'name'
               ? Prisma.sql`p."name"`
               : sort === 'fit'
@@ -134,7 +142,7 @@ export class ProfessorsService {
           WHERE ${whereSql}
           ORDER BY ${order}
           OFFSET ${skip} LIMIT ${take}`,
-        this.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "Professor" p WHERE ${whereSql}`,
+        this.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "Professor" p JOIN "University" u ON u."id" = p."universityId" WHERE ${whereSql}`,
       ]);
       return {
         items: items.map(({ fit: _f, ...r }) => ({ ...r, score: Number(r.score) })),
@@ -184,7 +192,8 @@ export class ProfessorsService {
           id: true, universityId: true, name: true, title: true, academicRank: true, email: true, department: true, photoUrl: true,
           bio: true, profileLink: true, googleScholarLink: true, labWebsite: true, hIndex: true, citationCount: true,
           acceptingStudents: true, researchAreas: true, openPositions: true, updatedAt: true,
-          university: { select: { id: true, name: true, location: true, country: true, csRank: true, wesRequired: true } },
+          worksCount: true, i10Index: true, recentWorksCount: true, lastActiveYear: true, orcid: true, openalexId: true, source: true, lastSyncedAt: true,
+          university: { select: { id: true, name: true, location: true, country: true, csRank: true, wesRequired: true, website: true } },
         },
       });
       if (!p) return null;

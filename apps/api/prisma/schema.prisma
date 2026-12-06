@@ -78,76 +78,96 @@ enum NotificationChannel {
 }
 
 model User {
-  id           String           @id @default(uuid())
-  email        String           @unique
-  passwordHash String
-  role         Role             @default(GU)
-  plan         SubscriptionPlan @default(FREE)
-  planExpiresAt DateTime?       // EXT: plan validity window
-  isActive     Boolean          @default(true) // EXT: soft-disable instead of hard delete
+  id                 String           @id @default(uuid())
+  email              String           @unique
+  passwordHash       String
+  role               Role             @default(GU)
+  plan               SubscriptionPlan @default(FREE)
+  planExpiresAt      DateTime? // EXT: plan validity window
+  isActive           Boolean          @default(true) // EXT: soft-disable instead of hard delete
   // EXT (onboarding): a GU can't use the app until the essentials setup is done.
   profileCompletedAt DateTime?
-  toursSeen          String[]   @default([]) // screen tours finished or skipped, e.g. "dashboard"
-  featuresSeen       String[]   @default([]) // "New" highlights dismissed, ids from src/common/features.ts
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  toursSeen          String[]         @default([]) // screen tours finished or skipped, e.g. "dashboard"
+  featuresSeen       String[]         @default([]) // "New" highlights dismissed, ids from src/common/features.ts
+  // EXT (launch): which emails the student wants. Missing key = on. See src/common/notify-prefs.ts.
+  notificationPrefs  Json             @default("{}")
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  studentProfile  StudentProfile?
-  transactions    Transaction[]
-  reconciledLogs  TransactionAudit[] @relation("AdminReconciler")
-  adminActions    AdminActionLog[]   @relation("ActingAdmin")
-  notifications   Notification[]
-  imports         ImportJob[]        @relation("ImportedBy")
-  sessions        Session[]
+  studentProfile StudentProfile?
+  transactions   Transaction[]
+  reconciledLogs TransactionAudit[] @relation("AdminReconciler")
+  adminActions   AdminActionLog[]   @relation("ActingAdmin")
+  notifications  Notification[]
+  imports        ImportJob[]        @relation("ImportedBy")
+  sessions       Session[]
+  syncRuns       DataSyncRun[]      @relation("SyncTriggeredBy")
 
   @@index([role])
 }
 
 model StudentProfile {
-  id                 String   @id @default(uuid())
-  userId             String   @unique
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName           String
-  phone              String?  // EXT (Personal tab)
-  avatarUrl          String?  // EXT
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName             String
+  phone                String? // EXT (Personal tab)
+  avatarUrl            String? // EXT
   undergradInstitution String? // EXT (Academic tab)
-  undergradMajor     String?  // EXT
-  graduationYear     Int?     // EXT
-  cgpa               Float?
-  cgpaScale          Float?   @default(4.0) // EXT
-  greScore           Int?
-  ieltsScore         Float?
-  toeflScore         Int?
-  targetDegree       String   // 'MS', 'PhD', 'PostDoc'
-  fundingPreference  String?  // 'FULLY_FUNDED' | 'PARTIAL' | 'SELF' (seed maps "Fully Funded" → FULLY_FUNDED)
-  targetIntake       String?  // 'Fall' | 'Spring'
-  preferredCountries String[]
-  researchInterests  String[]
-  publications       Json?    // EXT (Research tab)
-  experience         Json?    // EXT (Experience tab)
-  updatedAt          DateTime @default(now()) @updatedAt
+  undergradMajor       String? // EXT
+  graduationYear       Int? // EXT
+  cgpa                 Float?
+  cgpaScale            Float?   @default(4.0) // EXT
+  greScore             Int?
+  ieltsScore           Float?
+  toeflScore           Int?
+  targetDegree         String // 'MS', 'PhD', 'PostDoc'
+  fundingPreference    String? // 'FULLY_FUNDED' | 'PARTIAL' | 'SELF' (seed maps "Fully Funded" → FULLY_FUNDED)
+  targetIntake         String? // 'Fall' | 'Spring'
+  preferredCountries   String[]
+  researchInterests    String[]
+  publications         Json? // EXT (Research tab)
+  experience           Json? // EXT (Experience tab)
+  updatedAt            DateTime @default(now()) @updatedAt
 
-  outreachLogs  ProfessorOutreach[]
-  applications  Application[]
-  visaReminders VisaReminder[]
-  savedItems    SavedItem[]
+  outreachLogs           ProfessorOutreach[]
+  applications           Application[]
+  visaReminders          VisaReminder[]
+  savedItems             SavedItem[]
+  documents              StudentDocument[]
+  drafts                 WritingDraft[]
+  recommendationRequests RecommendationRequest[]
+  scholarshipTracks      ScholarshipTrack[]
 
   @@index([researchInterests], type: Gin)
 }
 
 model University {
-  id             String   @id @default(uuid()) // seed uses slugs ("univ_mit"); new rows get uuids
+  id             String    @id @default(uuid()) // seed uses slugs ("univ_mit"); new rows get uuids
   name           String
-  location       String   // "Cambridge, MA"
-  csRank         String?  // display text from the source: "#2 in Computer Science (tie)"
-  wesRequired    Boolean  @default(false)
+  location       String // "Cambridge, MA"
+  csRank         String? // display text from the source: "#2 in Computer Science (tie)"
+  wesRequired    Boolean   @default(false)
   // DERIVED from location / csRank by src/common/derive.ts (seed + admin writes). Never hand-edited.
-  country        String   @default("United States")
-  state          String?  // "MA"
-  csRankPosition Int?     // 2
-  csRankTied     Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @default(now()) @updatedAt
+  country        String    @default("United States")
+  state          String? // "MA"
+  csRankPosition Int? // 2
+  csRankTied     Boolean   @default(false)
+  // EXT (launch): real-directory provenance. See src/sync/.
+  city           String?
+  countryCode    String? // ISO 3166-1 alpha-2: US | GB | CA | AU
+  website        String?
+  rorId          String?   @unique // "052gg0110"
+  openalexId     String?   @unique // "I40120149"
+  registers      String[]  @default([]) // official registers it is on: SCORECARD | OFS | DLI | CRICOS
+  registerRefs   Json? // { "SCORECARD": "186867", "CRICOS": "00002J", "DLI": "O19..." }
+  worksCount     Int?
+  citedByCount   Int?
+  hIndex         Int?
+  source         String    @default("manual") // seed | csv | manual | openalex | scorecard | cricos
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
 
   programs   Program[]
   professors Professor[]
@@ -156,6 +176,7 @@ model University {
   @@index([csRank])
   @@index([csRankPosition])
   @@index([country, state])
+  @@index([countryCode])
 }
 
 model Program {
@@ -163,79 +184,103 @@ model Program {
   universityId       String
   university         University @relation(fields: [universityId], references: [id], onDelete: Cascade)
   programName        String
-  degreeLevel        String     // 'MS', 'PhD', 'PostDoc'
+  degreeLevel        String // 'MS', 'PhD', 'PostDoc'
   catalogLink        String?
-  deadlineDate       String?    // free text as published ("Dec 15"); see deadlineMonthDay
-  applicationFee     String?    // "$80"
-  feeWaiverType      String?    // 'Open House', 'Central Request', 'Automatic PhD', 'None'
+  deadlineDate       String? // free text as published ("Dec 15"); see deadlineMonthDay
+  applicationFee     String? // "$80"
+  feeWaiverType      String? // 'Open House', 'Central Request', 'Automatic PhD', 'None'
   feeWaiverInfo      String?
-  greRequirement     String?    // "Official GRE Required"
-  ieltsRequirement   String?    // "7.0 overall (6.5 min per sub-score)"
+  greRequirement     String? // "Official GRE Required"
+  ieltsRequirement   String? // "7.0 overall (6.5 min per sub-score)"
   financialAidPolicy String?
   limitationsNotes   String?
   // DERIVED by src/common/derive.ts from the text fields above (seed + admin writes).
-  applicationFeeUsd  Int?       // 80
-  greRequired        Boolean?   // null = couldn't tell from the text
-  ieltsMinOverall    Float?     // 7.0 when a number is published
-  fundingLevel       String?    // 'GUARANTEED' | 'AVAILABLE' | 'CONDITIONAL'
+  applicationFeeUsd  Int? // 80
+  greRequired        Boolean? // null = couldn't tell from the text
+  ieltsMinOverall    Float? // 7.0 when a number is published
+  fundingLevel       String? // 'GUARANTEED' | 'AVAILABLE' | 'CONDITIONAL'
   wesRequired        Boolean    @default(false) // program text mentions WES (in addition to University.wesRequired)
+  // EXT (launch): structured facts from official datasets
+  externalId         String?    @unique // "scorecard:186867:1107:5" | "cricos:001396M"
+  source             String     @default("manual")
+  field              String? // "Computer Science" / "Behavioural Science"
+  cipCode            String? // US CIP-4 "1107"
+  durationMonths     Int?
+  tuitionPerYear     Float? // in tuitionCurrency
+  tuitionCurrency    String? // USD | GBP | CAD | AUD
+  totalCourseCost    Float?
+  studyMode          String? // Coursework | Research
+  intakes            String[]   @default([])
+  lastSyncedAt       DateTime?
 
   applications Application[]
+  scholarships ScholarshipProgram[]
 
   @@index([universityId, degreeLevel])
   @@index([degreeLevel, fundingLevel])
+  @@index([field])
 }
 
 model Professor {
-  id                String     @id @default(uuid())
+  id                String                   @id @default(uuid())
   universityId      String
-  university        University @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  name              String     // stored without "Prof." — the UI adds the honorific
-  title             String?    // EXT, admin-entered: "Associate Professor of CS"
-  academicRank      String?    // EXT, admin-entered facet: Professor | Associate Professor | Assistant Professor | Lecturer
+  university        University               @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  name              String // stored without "Prof." — the UI adds the honorific
+  title             String? // EXT, admin-entered: "Associate Professor of CS"
+  academicRank      String? // EXT, admin-entered facet: Professor | Associate Professor | Assistant Professor | Lecturer
   email             String?
   department        String?
-  photoUrl          String?    // EXT
-  bio               String?    // EXT
+  photoUrl          String? // EXT
+  bio               String? // EXT
   profileLink       String?
   googleScholarLink String?
   labWebsite        String?
   hIndex            Int?
   citationCount     Int?
-  acceptingStudents Boolean    @default(true)
+  acceptingStudents Boolean                  @default(true)
   researchAreas     String[]
-  openPositions     Json?      // [{ "type": "PhD", "count": 2, "term": "Fall 2026" }]
+  openPositions     Json? // [{ "type": "PhD", "count": 2, "term": "Fall 2026" }]
+  // EXT (launch): research metrics from OpenAlex
+  openalexId        String?                  @unique // "A5042962646"
+  orcid             String? // "0000-0002-7183-4083"
+  worksCount        Int?
+  i10Index          Int?
+  recentWorksCount  Int? // works in the last 3 calendar years
+  lastActiveYear    Int?
+  source            String                   @default("manual")
+  lastSyncedAt      DateTime?
   // Generated tsvector (migration 2). Read-only; queried via $queryRaw.
   searchVector      Unsupported("tsvector")?
-  updatedAt         DateTime   @default(now()) @updatedAt
+  updatedAt         DateTime                 @default(now()) @updatedAt
 
   outreachLogs ProfessorOutreach[]
 
   @@index([universityId, acceptingStudents])
   @@index([researchAreas], type: Gin)
+  @@index([hIndex])
 }
 
 model ProfessorOutreach {
-  id                  String      @id @default(uuid())
+  id                  String         @id @default(uuid())
   studentId           String
   student             StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   professorId         String
-  professor           Professor   @relation(fields: [professorId], references: [id], onDelete: Cascade)
-  subject             String?     // EXT: shown on dashboard "Recent Emails"
+  professor           Professor      @relation(fields: [professorId], references: [id], onDelete: Cascade)
+  subject             String? // EXT: shown on dashboard "Recent Emails"
   emailSentTime       DateTime?
-  replyStatus         ReplyStatus @default(NOT_SENT)
-  reminderSentTime    DateTime?   // when a follow-up was actually sent (logged via a REMINDER_SENT event)
-  nextReminderAt      DateTime?   // EXT: when the next follow-up is due. The source CSV's
-                                  // "reminder_sent_time" column is this (always sent + 7 days).
+  replyStatus         ReplyStatus    @default(NOT_SENT)
+  reminderSentTime    DateTime? // when a follow-up was actually sent (logged via a REMINDER_SENT event)
+  nextReminderAt      DateTime? // EXT: when the next follow-up is due. The source CSV's
+  // "reminder_sent_time" column is this (always sent + 7 days).
   replyReceivedTime   DateTime?
   fundingStatus       String?
   interviewStatus     String?
-  interviewAt         DateTime?   // EXT
+  interviewAt         DateTime? // EXT
   professorReplyNotes String?
   attachedCvUrl       String?
   attachedProposalUrl String?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   events OutreachEvent[]
 
@@ -265,18 +310,26 @@ model Application {
   programId                   String
   program                     Program           @relation(fields: [programId], references: [id], onDelete: Cascade)
   status                      ApplicationStatus @default(NOT_STARTED)
-  department                  String?           // EXT (form §1)
-  programType                 String?           // EXT
-  intakeTerm                  String?           // EXT 'Fall 2025'
-  applicationRound            String?           // EXT
-  appliedAt                   DateTime?         // EXT (form §2)
-  deadline                    DateTime?         // EXT
-  expectedDecisionDate        DateTime?         // EXT
-  enrollmentDate              DateTime?         // EXT
-  interviewAt                 DateTime?         // EXT
-  feeStatus                   String?           // EXT 'PAID' | 'WAIVED' | 'PENDING'
-  feeAmount                   Float?            // EXT
-  applicationMethod           String?           // EXT 'Portal' | 'Common App' | 'Email'
+  department                  String? // EXT (form §1)
+  programType                 String? // EXT
+  intakeTerm                  String? // EXT 'Fall 2025'
+  applicationRound            String? // EXT
+  appliedAt                   DateTime? // EXT (form §2)
+  deadline                    DateTime? // EXT
+  expectedDecisionDate        DateTime? // EXT
+  enrollmentDate              DateTime? // EXT
+  interviewAt                 DateTime? // EXT
+  feeStatus                   String? // EXT 'PAID' | 'WAIVED' | 'PENDING'
+  feeAmount                   Float? // EXT
+  feeCurrency                 String? // EXT (launch) USD | GBP | CAD | AUD | BDT
+  tuitionPerYear              Float? // EXT (launch) from the offer letter
+  tuitionCurrency             String?
+  livingCostPerYear           Float? // student's estimate, same currency as tuition
+  fundingType                 String? // NONE | SCHOLARSHIP | ASSISTANTSHIP | FELLOWSHIP | TUITION_WAIVER
+  fundingAmountPerYear        Float? // same currency as tuition
+  fundingNotes                String?
+  offerDeadline               DateTime? // reply-by date on the offer
+  applicationMethod           String? // EXT 'Portal' | 'Common App' | 'Email'
   feeWaiverClaimed            Boolean           @default(false)
   trackingReferenceId         String?
   officialTranscriptSubmitted Boolean           @default(false)
@@ -306,7 +359,7 @@ model VisaReminder {
   visaAppointmentDate    DateTime?
   sevisFeePaid           Boolean        @default(false)
   bankSolvencyExpiryDate DateTime?
-  passportExpiryDate     DateTime?      // EXT
+  passportExpiryDate     DateTime? // EXT
   customNotes            String?
   notificationEnabled    Boolean        @default(true)
   createdAt              DateTime       @default(now())
@@ -318,12 +371,12 @@ model VisaReminder {
 
 // EXT: Saved Items page + "Save University" / bookmark buttons
 model SavedItem {
-  id         String         @id @default(uuid())
-  studentId  String
-  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  type       SavedItemType
-  targetId   String
-  createdAt  DateTime       @default(now())
+  id        String         @id @default(uuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  type      SavedItemType
+  targetId  String
+  createdAt DateTime       @default(now())
 
   @@unique([studentId, type, targetId])
   @@index([studentId, type])
@@ -335,12 +388,12 @@ model Transaction {
   user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   amount               Float
   currency             String            @default("BDT")
-  paymentGateway       String            // 'bKash', 'Nagad', 'Rocket', 'Manual'
+  paymentGateway       String // 'bKash', 'Nagad', 'Rocket', 'Manual'
   gatewayTransactionId String?           @unique
-  gatewayPaymentId     String?           // EXT: gateway's checkout/session id (pre-execution)
+  gatewayPaymentId     String? // EXT: gateway's checkout/session id (pre-execution)
   planPurchased        SubscriptionPlan
   status               TransactionStatus @default(PENDING)
-  rawResponse          Json?             // EXT: last gateway payload, for disputes
+  rawResponse          Json? // EXT: last gateway payload, for disputes
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @default(now()) @updatedAt
 
@@ -359,7 +412,7 @@ model TransactionAudit {
   admin               User              @relation("AdminReconciler", fields: [performedByAdminId], references: [id])
   previousStatus      TransactionStatus
   newStatus           TransactionStatus
-  referenceId         String?           // EXT: offline/manual reference (bKash TrxID, bank slip no.)
+  referenceId         String? // EXT: offline/manual reference (bKash TrxID, bank slip no.)
   reconciliationNotes String
   timestamp           DateTime          @default(now())
 
@@ -372,8 +425,8 @@ model AdminActionLog {
   id         String   @id @default(uuid())
   adminId    String
   admin      User     @relation("ActingAdmin", fields: [adminId], references: [id])
-  action     String   // 'USER_PLAN_CHANGED', 'USER_ROLE_CHANGED', 'USER_DISABLED', 'TX_RECONCILED', ...
-  targetType String   // 'USER' | 'TRANSACTION' | 'UNIVERSITY' | 'PROFESSOR' | 'PROGRAM'
+  action     String // 'USER_PLAN_CHANGED', 'USER_ROLE_CHANGED', 'USER_DISABLED', 'TX_RECONCILED', ...
+  targetType String // 'USER' | 'TRANSACTION' | 'UNIVERSITY' | 'PROFESSOR' | 'PROGRAM'
   targetId   String
   before     Json?
   after      Json?
@@ -391,7 +444,7 @@ model Notification {
   userId    String
   user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   channel   NotificationChannel @default(IN_APP)
-  kind      String              // 'OUTREACH_FOLLOWUP' | 'VISA_MILESTONE' | 'PAYMENT' | ...
+  kind      String // 'OUTREACH_FOLLOWUP' | 'VISA_MILESTONE' | 'PAYMENT' | ...
   title     String
   body      String
   link      String?
@@ -411,7 +464,7 @@ enum ImportStatus {
 
 model ImportJob {
   id            String       @id @default(uuid())
-  entity        String       // 'universities' | 'programs' | 'professors'
+  entity        String // 'universities' | 'programs' | 'professors'
   fileName      String
   performedById String
   performedBy   User         @relation("ImportedBy", fields: [performedById], references: [id])
@@ -421,7 +474,7 @@ model ImportJob {
   updated       Int          @default(0)
   unchanged     Int          @default(0)
   skipped       Int          @default(0) // rows with errors left out (partial import)
-  issues        Json?        // up to 200 { line, errors[] } and/or the failure message
+  issues        Json? // up to 200 { line, errors[] } and/or the failure message
   createdAt     DateTime     @default(now())
 
   @@index([createdAt])
@@ -438,16 +491,166 @@ model Session {
   userId            String
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash         String
-  previousTokenHash String?   // the secret it replaced; tolerated briefly for parallel refreshes
+  previousTokenHash String? // the secret it replaced; tolerated briefly for parallel refreshes
   rotatedAt         DateTime  @default(now())
   createdAt         DateTime  @default(now())
   lastUsedAt        DateTime  @default(now())
-  expiresAt         DateTime  // idle expiry, pushed forward on each refresh (capped by SESSION_MAX_DAYS)
+  expiresAt         DateTime // idle expiry, pushed forward on each refresh (capped by SESSION_MAX_DAYS)
   revokedAt         DateTime?
-  revokedReason     String?   // LOGOUT | LOGOUT_ALL | PASSWORD_CHANGED | REUSE_DETECTED | DISABLED | REVOKED_BY_USER
+  revokedReason     String? // LOGOUT | LOGOUT_ALL | PASSWORD_CHANGED | REUSE_DETECTED | DISABLED | REVOKED_BY_USER
   userAgent         String?
   ip                String?
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------- launch (Dec 2026)
+
+// One run of a directory importer (src/sync). Shown on Admin → Data sources.
+model DataSyncRun {
+  id            String    @id @default(uuid())
+  source        String // openalex-institutions | openalex-authors | scorecard | cricos | register-ofs | register-dli
+  status        String    @default("RUNNING") // RUNNING | SUCCESS | FAILED
+  params        Json?
+  stats         Json? // { fetched, created, updated, skipped, ... }
+  error         String?
+  triggeredById String?
+  triggeredBy   User?     @relation("SyncTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  @@index([source, startedAt])
+}
+
+// Curated list of official scholarships (staff keep it current each cycle).
+model Scholarship {
+  id            String    @id @default(uuid())
+  slug          String    @unique
+  name          String
+  provider      String // "UK Government (FCDO)"
+  countries     String[] // destination countries: United States | United Kingdom | Canada | Australia
+  degreeLevels  String[] // MS | PhD
+  fundingType   String // FULL | PARTIAL | TUITION
+  coverage      String // what it pays for, one line
+  eligibility   String // who can apply, one line
+  forBangladesh Boolean   @default(true) // open to Bangladeshi citizens
+  cycle         String? // "2027-28"
+  opensOn       DateTime?
+  deadline      DateTime?
+  deadlineNote  String? // "Usually early October" when the next date isn't published yet
+  link          String // official page
+  isActive      Boolean   @default(true)
+  source        String    @default("curated")
+  verifiedAt    DateTime? // last time staff checked the official page
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  tracks   ScholarshipTrack[]
+  programs ScholarshipProgram[]
+
+  @@index([deadline])
+}
+
+model ScholarshipProgram {
+  scholarshipId String
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  programId     String
+  program       Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@id([scholarshipId, programId])
+}
+
+// A student's interest in / progress on one scholarship.
+model ScholarshipTrack {
+  id            String         @id @default(uuid())
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  scholarshipId String
+  scholarship   Scholarship    @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  status        String         @default("INTERESTED") // INTERESTED | APPLYING | SUBMITTED | AWARDED | NOT_AWARDED
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
+
+  @@unique([studentId, scholarshipId])
+}
+
+// Document vault. Bytes live in DocumentBlob so listing never loads them.
+model StudentDocument {
+  id        String         @id @default(uuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  kind      String // TRANSCRIPT | DEGREE_CERTIFICATE | TEST_REPORT | PASSPORT | CV | SOP | FINANCIAL | PUBLICATION | OTHER
+  title     String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  sha256    String
+  createdAt DateTime       @default(now())
+
+  blob DocumentBlob?
+
+  @@index([studentId, kind])
+}
+
+model DocumentBlob {
+  documentId String          @id
+  document   StudentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  data       Bytes
+}
+
+// SOP / CV / email drafts written in the app, with their reviews.
+model WritingDraft {
+  id          String         @id @default(uuid())
+  studentId   String
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  kind        String // SOP | CV | EMAIL
+  title       String
+  content     String         @default("")
+  programId   String?
+  professorId String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @default(now()) @updatedAt
+
+  reviews DraftReview[]
+
+  @@index([studentId, kind])
+}
+
+model DraftReview {
+  id        String       @id @default(uuid())
+  draftId   String
+  draft     WritingDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  engine    String // ai | rules | expert
+  score     Int? // 0-100
+  feedback  Json // { summary, strengths[], issues[{severity, text}], wordCount }
+  createdAt DateTime     @default(now())
+
+  @@index([draftId, createdAt])
+}
+
+// Recommendation-letter request sent to a referee by a secure link.
+model RecommendationRequest {
+  id             String         @id @default(uuid())
+  studentId      String
+  student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  refereeName    String
+  refereeEmail   String
+  refereeTitle   String?
+  relationship   String?
+  message        String?
+  applicationIds String[]       @default([])
+  submittedIds   String[]       @default([]) // applications the referee confirmed
+  dueDate        DateTime?
+  status         String         @default("REQUESTED") // REQUESTED | VIEWED | IN_PROGRESS | COMPLETED | DECLINED | CANCELLED
+  tokenHash      String         @unique
+  tokenExpiresAt DateTime
+  refereeNote    String?
+  lastEmailedAt  DateTime?
+  respondedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now()) @updatedAt
+
+  @@index([studentId, status])
 }

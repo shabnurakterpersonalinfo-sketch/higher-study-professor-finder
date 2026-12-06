@@ -3,6 +3,7 @@
 import { Lightbulb } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { NotificationSettings } from '@/components/notification-settings';
 import { SecuritySettings } from '@/components/security-settings';
 import { Badge, Button, Card, PageHeader, Spinner, useToast } from '@/components/ui';
 import { useApi } from '@/lib/api';
@@ -36,10 +37,10 @@ export default function SettingsPage() {
           ) : (
             <div><dt className="text-ink-mute">Role</dt><dd className="mt-1"><Badge tone="violet">{me.role === 'SUPER_ADMIN' ? 'Super admin' : 'Admin'}</Badge></dd></div>
           )}
-          <div><dt className="text-ink-mute">Notifications</dt><dd className="mt-1 text-ink-soft">Email + in-app (follow-ups and visa milestones)</dd></div>
         </dl>
 
       </Card>
+      {me.role === 'GU' && <NotificationSettings />}
       <SecuritySettings />
       {me.role === 'GU' && (
         <Card className="flex flex-wrap items-center gap-4 p-6" data-tour="settings-tips">

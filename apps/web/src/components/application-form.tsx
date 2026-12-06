@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, FileText, Flag, Info, Landmark, Send, Trash2 } from 'lucide-react';
+import { CalendarDays, FileText, Flag, Info, Landmark, Send, Trash2, Wallet } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { api, ApiError, useApi } from '@/lib/api';
 import { APP, APP_ORDER } from '@/lib/format';
@@ -36,13 +36,22 @@ type Form = {
   greSubmitted: boolean;
   ieltsSubmitted: boolean;
   toeflSubmitted: boolean;
+  feeCurrency: string;
+  tuitionPerYear: string;
+  tuitionCurrency: string;
+  livingCostPerYear: string;
+  fundingType: string;
+  fundingAmountPerYear: string;
+  offerDeadline: string;
 } & Record<(typeof DOCS)[number][0], boolean>;
 
+const CUR = ['USD', 'GBP', 'CAD', 'AUD', 'EUR', 'BDT'];
 const d = (v?: unknown) => (v ? String(v).slice(0, 10) : '');
 const blank = (): Form => ({
   universityId: '', programId: '', department: '', programType: '', intakeTerm: '', applicationRound: '', appliedAt: '', deadline: '',
   expectedDecisionDate: '', enrollmentDate: '', status: 'NOT_STARTED', notes: '', feeStatus: '', feeAmount: '', applicationMethod: '',
   trackingReferenceId: '', greSubmitted: false, ieltsSubmitted: false, toeflSubmitted: false,
+  feeCurrency: 'USD', tuitionPerYear: '', tuitionCurrency: '', livingCostPerYear: '', fundingType: '', fundingAmountPerYear: '', offerDeadline: '',
   officialTranscriptSubmitted: false, lor1Submitted: false, lor2Submitted: false, lor3Submitted: false, sopSubmitted: false, cvSubmitted: false,
 });
 
@@ -78,6 +87,10 @@ export function ApplicationFormModal({ open, onClose, onSaved, existing, default
         programId: existing.program.id,
         appliedAt: d(e.appliedAt), deadline: d(e.deadline), expectedDecisionDate: d(e.expectedDecisionDate), enrollmentDate: d(e.enrollmentDate),
         feeAmount: e.feeAmount != null ? String(e.feeAmount) : '',
+        tuitionPerYear: e.tuitionPerYear != null ? String(e.tuitionPerYear) : '',
+        livingCostPerYear: e.livingCostPerYear != null ? String(e.livingCostPerYear) : '',
+        fundingAmountPerYear: e.fundingAmountPerYear != null ? String(e.fundingAmountPerYear) : '',
+        offerDeadline: d(e.offerDeadline),
       } as Form);
     } else setF({ ...blank(), status: defaultStatus ?? 'NOT_STARTED' });
   }, [open, existing, defaultStatus]);
@@ -91,9 +104,10 @@ export function ApplicationFormModal({ open, onClose, onSaved, existing, default
   const submit = async () => {
     setBusy(true);
     setErr(null);
-    const { universityId: _u, programId, feeAmount, ...rest } = f;
-    const body: Record<string, unknown> = { ...rest, feeAmount: feeAmount ? Number(feeAmount) : undefined };
-    for (const k of ['appliedAt', 'deadline', 'expectedDecisionDate', 'enrollmentDate'] as const) body[k] = f[k] ? new Date(f[k]).toISOString() : undefined;
+    const { universityId: _u, programId, feeAmount, tuitionPerYear, livingCostPerYear, fundingAmountPerYear, ...rest } = f;
+    const num = (v: string) => (v ? Number(v) : undefined);
+    const body: Record<string, unknown> = { ...rest, feeAmount: num(feeAmount), tuitionPerYear: num(tuitionPerYear), livingCostPerYear: num(livingCostPerYear), fundingAmountPerYear: num(fundingAmountPerYear) };
+    for (const k of ['appliedAt', 'deadline', 'expectedDecisionDate', 'enrollmentDate', 'offerDeadline'] as const) body[k] = f[k] ? new Date(f[k]).toISOString() : undefined;
     for (const [k, v] of Object.entries(body)) if (v === '') delete body[k];
     try {
       if (existing) await api(`/applications/${existing.id}`, { method: 'PATCH', json: body });
@@ -233,7 +247,12 @@ export function ApplicationFormModal({ open, onClose, onSaved, existing, default
                 <option value="PAID">Paid</option><option value="WAIVED">Waived</option><option value="PENDING">Pending</option><option value="NOT_REQUIRED">Not required</option>
               </Select>
             </Field>
-            <Field label="Fee amount (USD)" optional><Input type="number" value={f.feeAmount} onChange={(e) => set('feeAmount', e.target.value)} placeholder="e.g., 100" /></Field>
+            <Field label="Application fee" optional>
+              <div className="flex gap-2">
+                <Select value={f.feeCurrency} onChange={(e) => set('feeCurrency', e.target.value)} className="w-24">{CUR.map((c) => <option key={c}>{c}</option>)}</Select>
+                <Input type="number" min={0} value={f.feeAmount} onChange={(e) => set('feeAmount', e.target.value)} placeholder="e.g., 100" className="flex-1" />
+              </div>
+            </Field>
             <Field label="Application method">
               <Select value={f.applicationMethod} onChange={(e) => set('applicationMethod', e.target.value)}>
                 <option value="">Select method</option>
@@ -241,6 +260,32 @@ export function ApplicationFormModal({ open, onClose, onSaved, existing, default
               </Select>
             </Field>
             <Field label="Tracking ID / reference" optional><Input value={f.trackingReferenceId} onChange={(e) => set('trackingReferenceId', e.target.value)} placeholder="Enter tracking ID or reference" /></Field>
+          </div>
+        </Section>
+        <Section n={7} icon={<Wallet />} title="Cost and funding" className="mx-auto mt-6 max-w-2xl">
+          <p className="mb-4 text-sm text-ink-mute">Fill this in from the offer letter to compare offers by what they really cost each year.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tuition per year" optional>
+              <div className="flex gap-2">
+                <Select value={f.tuitionCurrency} onChange={(e) => set('tuitionCurrency', e.target.value)} className="w-24"><option value="">—</option>{CUR.map((c) => <option key={c}>{c}</option>)}</Select>
+                <Input type="number" min={0} value={f.tuitionPerYear} onChange={(e) => set('tuitionPerYear', e.target.value)} className="flex-1" />
+              </div>
+            </Field>
+            <Field label="Living costs per year" optional hint="Same currency as tuition. Use the university’s estimate.">
+              <Input type="number" min={0} value={f.livingCostPerYear} onChange={(e) => set('livingCostPerYear', e.target.value)} />
+            </Field>
+            <Field label="Funding offered" optional>
+              <Select value={f.fundingType} onChange={(e) => set('fundingType', e.target.value)}>
+                <option value="">None yet</option>
+                <option value="SCHOLARSHIP">Scholarship</option><option value="ASSISTANTSHIP">Assistantship (TA/RA)</option><option value="FELLOWSHIP">Fellowship</option><option value="TUITION_WAIVER">Tuition waiver</option><option value="NONE">No funding</option>
+              </Select>
+            </Field>
+            <Field label="Funding per year" optional hint="Stipend plus tuition covered, same currency as tuition.">
+              <Input type="number" min={0} value={f.fundingAmountPerYear} onChange={(e) => set('fundingAmountPerYear', e.target.value)} />
+            </Field>
+            <Field label="Reply to the offer by" optional>
+              <Input type="date" value={f.offerDeadline} onChange={(e) => set('offerDeadline', e.target.value)} />
+            </Field>
           </div>
         </Section>
       </div>

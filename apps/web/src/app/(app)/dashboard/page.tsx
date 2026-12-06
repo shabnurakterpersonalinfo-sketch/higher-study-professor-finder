@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { useOnboarding } from '@/lib/onboarding';
 import { APP, APP_ORDER, fmtDate, PLAN_LABEL, REPLY } from '@/lib/format';
 import type { AppStatus, ReplyStatus } from '@/lib/types';
+import { JourneyCard } from '@/components/journey';
 
 interface Dashboard {
   kpis: { savedUniversities: number; savedProfessors: number; emailsSent: number; repliesReceived: number; applications: number };
@@ -85,6 +86,7 @@ export default function DashboardPage() {
         </section>
       )}
 
+      <JourneyCard />
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5" data-tour="dashboard-kpis">
         {([
           ['Saved universities', data.kpis.savedUniversities, '/saved', <Bookmark key="a" />, 'bg-brand-50 text-brand-600'],

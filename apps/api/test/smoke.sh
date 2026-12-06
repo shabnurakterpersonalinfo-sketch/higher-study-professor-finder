@@ -38,10 +38,10 @@ eq "subscription usage from seeded data" "STARTER 3/20 false" "$(get /payments/s
 
 echo "Onboarding (setup gate, tours, feature highlights)"
 eq "seeded student skips setup" "true " "$(get /onboarding "$GU" | j '.setup.done+" "+o.setup.missing.filter(k=>k==="cgpa").join()')"
-eq "Starter sees the 2 new Free features, not Pro ones" "outreach-export:NEW,plan-compare:NEW" "$(get /onboarding "$GU" | j '.features.map(f=>f.id+":"+f.reason).join()')"
+eq "Starter sees new Free features and the Starter vault, not Pro ones" "outreach-export:NEW,plan-compare:NEW,programs-explorer:NEW,scholarships:NEW,writing-studio:NEW,document-vault:UNLOCKED" "$(get /onboarding "$GU" | j '.features.map(f=>f.id+":"+f.reason).join()')"
 s=$(req POST /onboarding/features/outreach-export/seen "$GU"); expect "dismiss a highlight" 200 "$s"
 req POST /onboarding/features/outreach-export/seen "$GU" >/dev/null
-eq "dismissed once, stays dismissed" "plan-compare" "$(get /onboarding "$GU" | j '.features.map(f=>f.id).join()')"
+eq "dismissed once, stays dismissed" "plan-compare,programs-explorer,scholarships,writing-studio,document-vault" "$(get /onboarding "$GU" | j '.features.map(f=>f.id).join()')"
 s=$(req POST /onboarding/features/not-a-feature/seen "$GU"); expect "unknown feature → 400" 400 "$s"
 s=$(req POST /onboarding/tours/dashboard/seen "$GU"); expect "finish a tour" 200 "$s"
 s=$(req POST '/onboarding/tours/BAD%20ID/seen' "$GU"); expect "bad tour id → 400" 400 "$s"

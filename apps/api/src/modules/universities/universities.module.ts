@@ -11,6 +11,8 @@ import { deriveUniversity, MatchProfile, normTag, universityMatch } from '../../
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { paginate } from '../../common/student';
 
+const COUNTRY_CODE: Record<string, string> = { 'United States': 'US', 'United Kingdom': 'GB', Canada: 'CA', Australia: 'AU' };
+
 const toArray = ({ value }: { value: unknown }) =>
   value === undefined || value === '' ? undefined : Array.isArray(value) ? value : String(value).split(',').filter(Boolean);
 const toBool = ({ value }: { value: unknown }) => (value === undefined || value === '' ? undefined : value === true || value === 'true');
@@ -93,11 +95,15 @@ export class UniversitiesService {
       const rows = await this.prisma.university.findMany({
         where: and.length ? { AND: and } : {},
         orderBy: [{ csRankPosition: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
-        include: { programs: { select: PROGRAM_SUMMARY, orderBy: { degreeLevel: 'asc' } }, _count: { select: { professors: true, programs: true } } },
+        // With the real directory a university can have hundreds of programmes; the card and
+        // the match only need a sample, so cap it to keep the cached list small.
+        include: { programs: { select: PROGRAM_SUMMARY, orderBy: { degreeLevel: 'asc' }, take: 25 }, _count: { select: { professors: true, programs: true } } },
       });
+      // The 40 most common research areas per university (enough for matching and the card).
       const areas = await this.prisma.$queryRaw<{ universityId: string; areas: string[] }[]>`
-        SELECT "universityId", array_agg(DISTINCT a ORDER BY a) AS areas
-        FROM "Professor", unnest("researchAreas") a GROUP BY "universityId"`;
+        SELECT "universityId", (array_agg(a ORDER BY n DESC, a))[1:40] AS areas
+        FROM (SELECT "universityId", a, count(*) AS n FROM "Professor", unnest("researchAreas") a GROUP BY 1, 2) t
+        GROUP BY "universityId"`;
       const byUni = new Map(areas.map((r) => [r.universityId, r.areas]));
       return rows.map((u) => ({ ...u, researchAreas: byUni.get(u.id) ?? [] }));
     });
@@ -182,7 +188,8 @@ export class UniversitiesService {
   }
 
   async create(dto: UpsertUniversityDto, admin: AuthUser) {
-    const u = await this.prisma.university.create({ data: { ...dto, ...deriveUniversity(dto) } });
+    const d = deriveUniversity(dto);
+    const u = await this.prisma.university.create({ data: { ...dto, ...d, countryCode: COUNTRY_CODE[d.country] ?? null } });
     await this.audit.log(admin.id, 'UNIVERSITY_UPSERTED', 'UNIVERSITY', u.id, null, dto);
     await this.cache.invalidateUniversities();
     return u;
@@ -191,7 +198,8 @@ export class UniversitiesService {
   async update(id: string, dto: UpdateUniversityDto, admin: AuthUser) {
     const before = await this.prisma.university.findUniqueOrThrow({ where: { id } });
     const merged = { location: dto.location ?? before.location, csRank: dto.csRank !== undefined ? dto.csRank : before.csRank };
-    const u = await this.prisma.university.update({ where: { id }, data: { ...dto, ...deriveUniversity(merged) } });
+    const d = deriveUniversity(merged);
+    const u = await this.prisma.university.update({ where: { id }, data: { ...dto, ...d, countryCode: COUNTRY_CODE[d.country] ?? null } });
     await this.audit.log(admin.id, 'UNIVERSITY_UPSERTED', 'UNIVERSITY', id, before, dto);
     await Promise.all([this.cache.invalidateUniversities(), this.cache.invalidateProfessors()]);
     return u;

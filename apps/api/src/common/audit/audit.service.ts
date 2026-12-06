@@ -16,7 +16,11 @@ export type AdminAction =
   | 'PROGRAM_DELETED'
   | 'PROFESSOR_UPSERTED'
   | 'PROFESSOR_DELETED'
-  | 'CSV_IMPORT';
+  | 'CSV_IMPORT'
+  | 'DATA_SYNC_STARTED'
+  | 'UNIVERSITY_MERGED'
+  | 'SCHOLARSHIP_UPSERTED'
+  | 'SCHOLARSHIP_DELETED';
 
 /** Writes the system-wide administrative action log that SUPER_ADMINs review. */
 @Injectable()

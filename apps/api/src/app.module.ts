@@ -23,6 +23,14 @@ import { ProgramsModule } from './modules/programs/programs.module';
 import { StudentModule } from './modules/student/student.module';
 import { UniversitiesModule } from './modules/universities/universities.module';
 import { VisaModule } from './modules/visa/visa.module';
+import { AiModule } from './common/ai/ai.service';
+import { NotifyModule } from './common/notify/notify.service';
+import { AccountModule } from './modules/account/account.module';
+import { DataSourcesModule } from './modules/data-sources/data-sources.module';
+import { DocumentsModule } from './modules/documents/documents.module';
+import { RecommendationsModule } from './modules/recommendations/recommendations.module';
+import { ScholarshipsModule } from './modules/scholarships/scholarships.module';
+import { WritingModule } from './modules/writing/writing.module';
 
 @Controller('health')
 class HealthController {
@@ -76,6 +84,14 @@ class HealthController {
     AdminModule,
     ImportsModule,
     OnboardingModule,
+    NotifyModule,
+    AiModule,
+    AccountModule,
+    DataSourcesModule,
+    DocumentsModule,
+    RecommendationsModule,
+    ScholarshipsModule,
+    WritingModule,
   ],
   controllers: [HealthController],
   providers: [
